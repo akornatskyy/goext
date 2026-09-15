@@ -12,11 +12,13 @@ var (
 	errSignatureMismatch = errors.New("signature mismatch")
 )
 
+// Signer signs and verifies data with HMAC.
 type Signer struct {
 	h   func() hash.Hash
 	key []byte
 }
 
+// NewSigner creates a Signer using hash h and secret key.
 func NewSigner(h func() hash.Hash, key []byte) *Signer {
 	return &Signer{
 		h:   h,
@@ -37,7 +39,7 @@ func (s *Signer) EncodeToString(src []byte) (string, error) {
 	if _, err := h.Write(src); err != nil {
 		return "", err
 	}
-	return base64.RawURLEncoding.EncodeToString(h.Sum(src)), nil
+	return base64.RawURLEncoding.EncodeToString(h.Sum(append([]byte(nil), src...))), nil
 }
 
 func (s *Signer) Verify(src, signature []byte) error {

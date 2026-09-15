@@ -277,7 +277,7 @@ func TestString_Email_Invalid(t *testing.T) {
 		"user@domain",
 		"user name@example.com",
 		"user@domain .com",
-		"User@Example.Com", // uppercase not allowed by regex
+		"Name <user@example.com>",
 	}
 
 	for _, email := range invalidEmails {
@@ -496,5 +496,29 @@ func TestString_MultipleFields(t *testing.T) {
 	// Check that errors are for different fields
 	if state.Errors[0].Location == state.Errors[1].Location {
 		t.Error("Expected errors for different fields")
+	}
+}
+
+func TestString_RuneLengths(t *testing.T) {
+	tests := []struct {
+		name  string
+		b     StringValidatorBuilder
+		value string
+		ok    bool
+	}{
+		{"max ok", String("f").Max(2), "éé", true},
+		{"max fail", String("f").Max(2), "ééé", false},
+		{"min ok", String("f").Min(2), "éé", true},
+		{"min fail", String("f").Min(3), "éé", false},
+		{"exactly ok", String("f").Exactly(2), "éé", true},
+		{"exactly fail", String("f").Exactly(2), "é", false},
+		{"email upper", String("f").Email(), "User@Example.Com", true},
+		{"email long tld", String("f").Email(), "a@b.museum", true},
+	}
+	for _, tt := range tests {
+		state := &errorstate.ErrorState{Domain: "test"}
+		if got := tt.b.Build().Validate(state, tt.value); got != tt.ok {
+			t.Errorf("%s: got %v", tt.name, got)
+		}
 	}
 }

@@ -13,6 +13,7 @@ type c struct {
 	key []byte
 }
 
+// NewCipher creates an AES-GCM cipher; key must be 16, 24 or 32 bytes.
 func NewCipher(key []byte) *c {
 	return &c{
 		key: key,
@@ -50,6 +51,9 @@ func (c *c) DecodeString(s string) ([]byte, error) {
 		return nil, err
 	}
 	n := gcm.NonceSize()
+	if len(data) < n {
+		return nil, errInvalidLength
+	}
 	nonce, ciphertext := data[:n], data[n:]
 	plaintext, err := gcm.Open(nil, nonce, ciphertext, nil)
 	if err != nil {

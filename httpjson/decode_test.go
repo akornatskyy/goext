@@ -38,7 +38,7 @@ func TestDecode_WrongContentType(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", strings.NewReader(`{"name":"test"}`))
 	req.Header.Set("Content-Type", "text/plain")
 
-	var result map[string]interface{}
+	var result map[string]any
 	err := Decode(req, &result, 1024)
 
 	if err == nil {
@@ -72,7 +72,7 @@ func TestDecode_WrongContentType(t *testing.T) {
 func TestDecode_MissingContentType(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", strings.NewReader(`{"name":"test"}`))
 
-	var result map[string]interface{}
+	var result map[string]any
 	err := Decode(req, &result, 1024)
 
 	if err == nil {
@@ -94,7 +94,7 @@ func TestDecode_InvalidJSON(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", strings.NewReader(invalidJSON))
 	req.Header.Set("Content-Type", "application/json")
 
-	var result map[string]interface{}
+	var result map[string]any
 	err := Decode(req, &result, 1024)
 
 	if err == nil {
@@ -130,7 +130,7 @@ func TestDecode_RequestTooLarge(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", strings.NewReader(largeJSON))
 	req.Header.Set("Content-Type", "application/json")
 
-	var result map[string]interface{}
+	var result map[string]any
 	err := Decode(req, &result, 10) // Limit to 10 bytes
 
 	if err == nil {
@@ -168,7 +168,7 @@ func TestDecode_EmptyBody(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/json")
 
-	var result map[string]interface{}
+	var result map[string]any
 	err := Decode(req, &result, 1024)
 
 	if err == nil {
@@ -195,7 +195,7 @@ func TestDecode_ExactLimit(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", strings.NewReader(jsonBody))
 	req.Header.Set("Content-Type", "application/json")
 
-	var result map[string]interface{}
+	var result map[string]any
 	err := Decode(req, &result, int64(len(jsonBody)))
 
 	if err != nil {
@@ -210,7 +210,7 @@ func TestDecode_NilBody(t *testing.T) {
 	req := httptest.NewRequest("POST", "/", nil)
 	req.Header.Set("Content-Type", "application/json")
 
-	var result map[string]interface{}
+	var result map[string]any
 	err := Decode(req, &result, 1024)
 
 	if err == nil {
@@ -288,5 +288,25 @@ func TestDecode_WithBodyReader(t *testing.T) {
 	}
 	if result["key"] != "value" {
 		t.Errorf("expected key='value', got %v", result["key"])
+	}
+}
+
+func TestDecode_ContentTypeCharset(t *testing.T) {
+	r := httptest.NewRequest("POST", "/", strings.NewReader(`{}`))
+	r.Header.Set("Content-Type", "application/json; charset=utf-8")
+	var v map[string]any
+	if err := Decode(r, &v, 100); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDecode_TrailingData(t *testing.T) {
+	for _, body := range []string{`{} {}`, `{} x`} {
+		r := httptest.NewRequest("POST", "/", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		var v map[string]any
+		if Decode(r, &v, 100) == nil {
+			t.Errorf("expected error for %q", body)
+		}
 	}
 }

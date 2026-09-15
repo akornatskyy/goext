@@ -2,11 +2,11 @@
 package errorstate
 
 // ErrorState contains information about domain raising this error and
-// any accociated error details.
+// any associated error details.
 type ErrorState struct {
 	// Domain is unique identifier for the use case raising this error.
 	Domain string `json:"-"`
-	// Error details accociated with this error.
+	// Error details associated with this error.
 	Errors []*Detail `json:"errors,omitempty"`
 }
 
@@ -40,7 +40,7 @@ func (e *ErrorState) Add(d *Detail) {
 // OrNil returns nil if there is no errors added to this state, otherwise
 // returns error.
 func (e *ErrorState) OrNil() error {
-	if e.Errors != nil {
+	if len(e.Errors) > 0 {
 		return e
 	}
 	return nil

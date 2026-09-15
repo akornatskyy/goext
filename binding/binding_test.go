@@ -11,7 +11,7 @@ import (
 
 func TestBindNotPtr(t *testing.T) {
 	var m struct{}
-	for _, tt := range []interface{}{nil, m} {
+	for _, tt := range []any{nil, m} {
 		if err := binding.Bind(tt, nil); err == nil {
 			t.Error()
 		}
@@ -22,7 +22,7 @@ func TestBindNoBinding(t *testing.T) {
 	var m struct {
 		Test string
 	}
-	for _, tt := range []interface{}{&m} {
+	for _, tt := range []any{&m} {
 		if err := binding.Bind(tt, nil); err != nil {
 			t.Error()
 		}

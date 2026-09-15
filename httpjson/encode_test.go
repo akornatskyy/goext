@@ -39,3 +39,14 @@ func TestEncode(t *testing.T) {
 		t.Errorf("expected value 42, got %d", result.Value)
 	}
 }
+
+func TestEncode_UnencodableResponds500(t *testing.T) {
+	w := httptest.NewRecorder()
+	Encode(w, make(chan int), http.StatusOK)
+	if w.Code != http.StatusInternalServerError {
+		t.Errorf("expected 500, got %d", w.Code)
+	}
+	if ct := w.Header().Get("Content-Type"); ct != "text/plain; charset=utf-8" {
+		t.Errorf("unexpected content type %q", ct)
+	}
+}

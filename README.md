@@ -172,7 +172,7 @@ defer stmt.Close()
 
 ## Requirements
 
-- Go 1.11 or higher
+- Go 1.26 or higher
 
 ## Contributing
 

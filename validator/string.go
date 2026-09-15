@@ -3,11 +3,15 @@ package validator
 import (
 	"fmt"
 	"regexp"
+	"unicode/utf8"
 
 	"github.com/akornatskyy/goext/errorstate"
 	"github.com/google/uuid"
 )
 
+// StringValidatorBuilder composes string rules. Min, Exactly, Pattern, Email
+// and UUID skip empty values (combine with Required); Pattern panics on an
+// invalid regular expression. Validation stops at the first failing rule.
 type StringValidatorBuilder interface {
 	Required() StringValidatorBuilder
 	Min(min int) StringValidatorBuilder
@@ -58,7 +62,7 @@ func (v *stringValidator) Required() StringValidatorBuilder {
 func (v *stringValidator) Min(min int) StringValidatorBuilder {
 	msg := fmt.Sprintf(msgMinLength, min)
 	v.validators = append(v.validators, func(e *errorstate.ErrorState, value string) bool {
-		l := len(value)
+		l := utf8.RuneCountInString(value)
 		if l != 0 && l < min {
 			e.Add(&errorstate.Detail{
 				Domain:   e.Domain,
@@ -77,7 +81,7 @@ func (v *stringValidator) Min(min int) StringValidatorBuilder {
 func (v *stringValidator) Max(max int) StringValidatorBuilder {
 	msg := fmt.Sprintf(msgMaxLength, max)
 	v.validators = append(v.validators, func(e *errorstate.ErrorState, value string) bool {
-		if len(value) > max {
+		if utf8.RuneCountInString(value) > max {
 			e.Add(&errorstate.Detail{
 				Domain:   e.Domain,
 				Type:     "field",
@@ -95,7 +99,7 @@ func (v *stringValidator) Max(max int) StringValidatorBuilder {
 func (v *stringValidator) Exactly(expected int) StringValidatorBuilder {
 	msg := fmt.Sprintf(msgExactLength, expected)
 	v.validators = append(v.validators, func(e *errorstate.ErrorState, value string) bool {
-		l := len(value)
+		l := utf8.RuneCountInString(value)
 		if l != 0 && l != expected {
 			e.Add(&errorstate.Detail{
 				Domain:   e.Domain,
@@ -130,7 +134,7 @@ func (v *stringValidator) Pattern(pattern string, message string) StringValidato
 }
 
 func (v *stringValidator) Email() StringValidatorBuilder {
-	return v.Pattern("^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,4}$", msgEmail)
+	return v.Pattern(`(?i)^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$`, msgEmail)
 }
 
 func (v *stringValidator) UUID() StringValidatorBuilder {

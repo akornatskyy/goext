@@ -1,5 +1,5 @@
 module github.com/akornatskyy/goext
 
-go 1.11
+go 1.26
 
 require github.com/google/uuid v1.6.0

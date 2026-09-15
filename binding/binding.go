@@ -3,6 +3,7 @@ package binding
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"strconv"
 	"time"
@@ -25,18 +26,24 @@ import (
 //	err := binding.Bind(&m, values)
 //
 // It supports the following types: string, int, uint, bool, time.Duration,
-// time.Time, slice.
-func Bind(m interface{}, values map[string][]string) error {
+// time.Time, float, slice.
+func Bind(m any, values map[string][]string) error {
 	v := reflect.ValueOf(m)
-	if v.Kind() != reflect.Ptr || v.IsNil() {
+	if v.Kind() != reflect.Pointer || v.IsNil() {
 		return errors.New("expects not nil ptr")
 	}
 	v = v.Elem()
+	if v.Kind() != reflect.Struct {
+		return errors.New("expects ptr to struct")
+	}
 	var e *errorstate.ErrorState
 	for i := 0; i < v.NumField(); i++ {
 		tag := v.Type().Field(i).Tag
 		name, ok := tag.Lookup("binding")
 		if !ok {
+			continue
+		}
+		if !v.Field(i).CanSet() {
 			continue
 		}
 		value := values[name]
@@ -75,18 +82,22 @@ func setValue(v reflect.Value, s string, tag reflect.StructTag) error {
 	switch v.Kind() {
 	case reflect.String:
 		v.SetString(s)
-	case reflect.Int:
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32:
 		return setInt(v, s)
 	case reflect.Int64:
-		if _, ok := v.Interface().(time.Duration); ok {
+		if v.Type() == reflect.TypeOf(time.Duration(0)) {
 			value, err := time.ParseDuration(s)
 			if err != nil {
 				return err
 			}
-			v.Set(reflect.ValueOf(value))
+			v.SetInt(int64(value))
+			return nil
 		}
-	case reflect.Uint:
+		return setInt(v, s)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		return setUint(v, s)
+	case reflect.Float32, reflect.Float64:
+		return setFloat(v, s)
 	case reflect.Bool:
 		b, err := strconv.ParseBool(s)
 		if err != nil {
@@ -97,7 +108,7 @@ func setValue(v reflect.Value, s string, tag reflect.StructTag) error {
 		}
 		v.SetBool(b)
 	case reflect.Struct:
-		if _, ok := v.Interface().(time.Time); ok {
+		if v.Type() == reflect.TypeOf(time.Time{}) {
 			return setTime(v, s, tag)
 		}
 	}
@@ -105,7 +116,7 @@ func setValue(v reflect.Value, s string, tag reflect.StructTag) error {
 }
 
 func setInt(v reflect.Value, s string) error {
-	value, err := strconv.ParseInt(s, 10, 0)
+	value, err := strconv.ParseInt(s, 10, v.Type().Bits())
 	if err != nil {
 		if numErr, ok := err.(*strconv.NumError); ok {
 			return numErr.Err
@@ -117,7 +128,7 @@ func setInt(v reflect.Value, s string) error {
 }
 
 func setUint(v reflect.Value, s string) error {
-	value, err := strconv.ParseUint(s, 10, 0)
+	value, err := strconv.ParseUint(s, 10, v.Type().Bits())
 	if err != nil {
 		if numErr, ok := err.(*strconv.NumError); ok {
 			return numErr.Err
@@ -125,6 +136,18 @@ func setUint(v reflect.Value, s string) error {
 		return err
 	}
 	v.SetUint(value)
+	return nil
+}
+
+func setFloat(v reflect.Value, s string) error {
+	value, err := strconv.ParseFloat(s, v.Type().Bits())
+	if err != nil {
+		if numErr, ok := err.(*strconv.NumError); ok {
+			return numErr.Err
+		}
+		return err
+	}
+	v.SetFloat(value)
 	return nil
 }
 
@@ -158,7 +181,7 @@ func setSlice(v reflect.Value, values []string, tag reflect.StructTag) error {
 	for i, s := range values {
 		err := setValue(slice.Index(i), s, tag)
 		if err != nil {
-			return err
+			return fmt.Errorf("[%d]: %w", i, err)
 		}
 	}
 	v.Set(slice)
